@@ -8,110 +8,101 @@ final class DecisionEngine
 {
     public const CRITERIA = [
         'C1' => 'Volatilidad de los requisitos',
-        'C2' => 'Criticidad de la arquitectura técnica',
+        'C2' => 'Complejidad y criticidad de la arquitectura técnica',
         'C3' => 'Restricciones de costo y tiempo',
-        'C4' => 'Experiencia del equipo de trabajo',
+        'C4' => 'Capacidad y experiencia del equipo de trabajo',
     ];
-    public const ALTERNATIVES = ['predictiva' => 'Predictiva', 'adaptativa' => 'Adaptativa', 'hibrida' => 'Híbrida'];
 
-    public static function calculate(array $data): array
+    public static function calculate(array $project, array $ahpConfig, array $documents = []): array
     {
-        if (!isset($data['comparaciones_criterios'], $data['comparaciones_alternativas'], $data['contexto_proyecto'])) {
-            throw new InvalidArgumentException('El JSON debe contener comparaciones_criterios, comparaciones_alternativas y contexto_proyecto.');
-        }
-        $criteriaLabels = array_keys(self::CRITERIA);
-        $criteriaMatrix = AhpEngine::buildMatrix($criteriaLabels, $data['comparaciones_criterios'], 'comparaciones_criterios');
-        $criteriaResult = AhpEngine::priorities($criteriaMatrix);
-        $criteriaWeights = array_combine($criteriaLabels, $criteriaResult['weights']);
-
-        $alternativeLabels = array_keys(self::ALTERNATIVES);
-        $localPriorities = [];
-        $diagnostics = [];
-        $allConsistent = $criteriaResult['consistent'];
-        foreach ($criteriaLabels as $code) {
-            $comparisons = $data['comparaciones_alternativas'][$code] ?? null;
-            if (!is_array($comparisons)) {
-                throw new InvalidArgumentException("Faltan comparaciones para las alternativas bajo {$code}.");
+        foreach (['empresa','proyecto','objetivo','descripcion','contexto_proyecto'] as $field) {
+            if (!isset($project[$field]) || (is_string($project[$field]) && trim($project[$field]) === '')) {
+                throw new InvalidArgumentException("Complete el campo obligatorio: {$field}.");
             }
-            $matrix = AhpEngine::buildMatrix($alternativeLabels, $comparisons, 'comparaciones_alternativas.' . $code);
-            $result = AhpEngine::priorities($matrix);
-            $localPriorities[$code] = array_combine($alternativeLabels, $result['weights']);
-            $diagnostics[$code] = [
-                'lambda_max' => $result['lambda_max'],
-                'ci' => $result['ci'],
-                'ri' => $result['ri'],
-                'cr' => $result['cr'],
-                'consistente' => $result['consistent'],
-            ];
-            $allConsistent = $allConsistent && $result['consistent'];
         }
-
-        // Prioridad global: vector de pesos de criterios × matriz de prioridades locales.
-        $global = [];
-        foreach ($alternativeLabels as $alternative) {
-            $score = 0.0;
-            foreach ($criteriaLabels as $code) {
-                $score += $criteriaWeights[$code] * $localPriorities[$code][$alternative];
-            }
-            $global[$alternative] = $score;
-        }
-        arsort($global, SORT_NUMERIC);
-        $ranking = [];
-        foreach ($global as $key => $score) {
-            $ranking[] = ['alternativa' => $key, 'nombre' => self::ALTERNATIVES[$key], 'puntuacion' => $score];
-        }
-        $values = array_values($global);
-        $tie = count($values) > 1 && abs($values[0] - $values[1]) < 1e-9;
-
-        $ruleResult = AdaptiveRules::evaluate($criteriaWeights, $data['contexto_proyecto']);
-        $levelRows = [];
+        $levels = $project['contexto_proyecto'];
+        $evidence = $project['evidencias'] ?? [];
+        $normalizedLevels = [];
+        $criterionRows = [];
         foreach (self::CRITERIA as $code => $name) {
-            $levelRows[$code] = [
+            $value = $levels[$code] ?? null;
+            if (!is_numeric($value) || (int)$value < 1 || (int)$value > 5 || (string)(int)$value !== (string)$value) {
+                throw new InvalidArgumentException("Seleccione un nivel entero de 1 a 5 para {$name}.");
+            }
+            $value = (int)$value;
+            $normalizedLevels[$code] = $value;
+            $criterionRows[$code] = [
+                'codigo' => $code,
                 'nombre' => $name,
-                'nivel' => AdaptiveRules::normalizeLevel($data['contexto_proyecto'][$code] ?? null, $code),
-                'peso_ahp' => $criteriaWeights[$code],
-                'porcentaje_ahp' => $criteriaWeights[$code] * 100,
+                'nivel' => $value,
+                'clasificacion' => self::levelName($value),
+                'evidencia' => trim((string)($evidence[$code] ?? '')),
             ];
+        }
+
+        $labels = array_keys(self::CRITERIA);
+        $matrix = AhpEngine::buildCriteriaMatrix($labels, $ahpConfig['comparaciones'] ?? []);
+        $ahp = AhpEngine::priorities($matrix);
+        $weights = array_combine($labels, $ahp['weights']);
+        $isDemo = ($ahpConfig['estado'] ?? 'demostracion_pendiente') !== 'validada';
+
+        $rules = null;
+        if ($ahp['consistent']) {
+            $rules = AdaptiveRules::evaluate($normalizedLevels, $weights);
         }
 
         $warnings = [];
-        if (!$criteriaResult['consistent']) {
-            $warnings[] = 'La matriz de criterios no cumple CR < 0.10. Revise los juicios antes de aceptar los pesos.';
+        if (!$ahp['consistent']) {
+            $warnings[] = 'La configuración interna de ponderaciones no superó la verificación de consistencia. No se activó una prescripción; contacte al responsable del sistema.';
         }
-        foreach ($diagnostics as $code => $diagnostic) {
-            if (!$diagnostic['consistente']) {
-                $warnings[] = "La matriz de alternativas de {$code} no cumple CR < 0.10.";
-            }
+        if ($isDemo) {
+            $warnings[] = 'El sistema está en modo de demostración. La recomendación es provisional hasta que el equipo investigador complete y valide la configuración interna.';
         }
-        if (!$allConsistent) {
-            $warnings[] = 'El ranking global es provisional porque al menos una matriz no es consistente.';
+        if ($rules && $rules['recomendacion']['estado'] === 'conflicto_entre_reglas') {
+            $warnings[] = 'Hay reglas con prescripciones distintas. El motor no fuerza una metodología única; requiere revisión especializada.';
         }
-        if ($tie && $allConsistent) {
-            $warnings[] = 'Existe empate técnico entre las dos alternativas con mayor prioridad.';
+        if ($rules && $rules['recomendacion']['estado'] === 'revision_requerida') {
+            $warnings[] = 'No se activó una condición predefinida para el perfil registrado. Se necesita revisión del responsable del proyecto.';
         }
-        $winner = ($allConsistent && !$tie) ? $ranking[0]['alternativa'] : null;
 
         return [
-            'metadatos' => $data['metadatos'] ?? [],
-            'estado' => !$allConsistent ? 'requiere_revision_de_consistencia' : ($tie ? 'empate_entre_alternativas' : 'calculado_consistente'),
-            'criterios' => $levelRows,
-            'diagnostico_matriz_criterios' => [
-                'lambda_max' => $criteriaResult['lambda_max'], 'ci' => $criteriaResult['ci'],
-                'ri' => $criteriaResult['ri'], 'cr' => $criteriaResult['cr'],
-                'consistente' => $criteriaResult['consistent'],
+            'metadatos' => [
+                'empresa' => trim((string)$project['empresa']),
+                'proyecto' => trim((string)$project['proyecto']),
+                'objetivo' => trim((string)$project['objetivo']),
+                'tipo_dato' => (string)($project['tipo_dato'] ?? 'evaluacion'),
+                'descripcion' => trim((string)$project['descripcion']),
             ],
-            'prioridades_locales_alternativas' => $localPriorities,
-            'diagnostico_matrices_alternativas' => $diagnostics,
-            'puntuaciones_globales_alternativas' => $global,
-            'orden_alternativas' => $ranking,
-            'alternativa_prioritaria' => $winner,
-            'integracion_reglas_adaptativas' => $ruleResult,
+            'criterios' => $criterionRows,
+            'ahp' => [
+                'metodo_pesos' => $ahp['method'],
+                'comparaciones_criterios' => $ahpConfig['comparaciones'],
+                'matriz' => $ahp['matrix'],
+                'sumas_columnas' => $ahp['column_sums'],
+                'matriz_normalizada' => $ahp['normalized_matrix'],
+                'pesos' => $weights,
+                'lambda_max' => $ahp['lambda_max'],
+                'ci' => $ahp['ci'],
+                'ri' => $ahp['ri'],
+                'cr' => $ahp['cr'],
+                'consistente' => $ahp['consistent'],
+                'umbral' => AhpEngine::CR_THRESHOLD,
+                'fuente_juicios' => $ahpConfig['fuente'] ?? 'No especificada',
+                'numero_evaluadores' => (int)($ahpConfig['evaluadores'] ?? 0),
+                'estado_configuracion' => $ahpConfig['estado'] ?? 'demostracion_pendiente',
+                'provisional' => $isDemo,
+            ],
+            'reglas_adaptativas' => $rules,
+            'documentos_adjuntos' => $documents,
             'advertencias' => $warnings,
-            'interpretacion' => [
-                'ranking' => 'La prioridad global de las alternativas se calcula exclusivamente con las ponderaciones AHP y las prioridades locales.',
-                'reglas' => 'Las reglas adaptativas utilizan el nivel de cada criterio, su peso AHP y un factor de necesidad específico. Para C4 la orientación se invierte porque una menor experiencia implica mayor necesidad de apoyo. En esta versión complementan el ranking; no alteran la puntuación AHP de las alternativas.',
-                'hibridacion' => 'El modelo prioriza la alternativa híbrida como categoría, pero no calcula todavía un porcentaje de mezcla entre prácticas predictivas y adaptativas.',
-            ],
+            'estado' => !$ahp['consistent'] ? 'requiere_revision_ahp'
+                : ($isDemo ? 'demostracion_pendiente_de_juicios' : (in_array(($rules['recomendacion']['estado'] ?? ''), ['conflicto_entre_reglas','conflicto_entre_variantes_hibridas'], true) ? 'revision_por_conflicto' : (($rules['recomendacion']['estado'] ?? '') === 'revision_requerida' ? 'revision_requerida' : 'evaluacion_calculada'))),
+            'alcance' => 'El motor aplica AHP para ponderar los cuatro criterios y usa las reglas R1–R4 del apartado 7.4.1 para generar una prescripción. No calcula porcentajes de mezcla entre prácticas predictivas y adaptativas.',
         ];
+    }
+
+    public static function levelName(int $level): string
+    {
+        return [1 => 'Muy bajo', 2 => 'Bajo', 3 => 'Moderado', 4 => 'Alto', 5 => 'Crítico / Muy alto'][$level] ?? 'No definido';
     }
 }

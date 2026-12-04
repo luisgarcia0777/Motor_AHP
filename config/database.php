@@ -1,11 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Configuración para WAMP / MySQL.
- * Valores por defecto habituales en WAMP: usuario root y contraseña vacía.
- * Cambie estos datos si su instalación usa otra configuración.
- */
 const DB_HOST = '127.0.0.1';
 const DB_NAME = 'motor_ahp';
 const DB_USER = 'root';
@@ -15,10 +10,7 @@ const DB_CHARSET = 'utf8mb4';
 function db(): PDO
 {
     static $pdo = null;
-    if ($pdo instanceof PDO) {
-        return $pdo;
-    }
-
+    if ($pdo instanceof PDO) return $pdo;
     $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
     $pdo = new PDO($dsn, DB_USER, DB_PASS, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

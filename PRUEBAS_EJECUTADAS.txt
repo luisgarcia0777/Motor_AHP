@@ -1,0 +1,25 @@
+PRUEBAS TÉCNICAS DEL PAQUETE RAÍZ
+
+Comprobaciones realizadas en el entorno de construcción:
+1. php -l en todos los archivos PHP: sin errores de sintaxis.
+2. node --check en assets/app.js: sin errores.
+3. node --check en assets/investigator.js: sin errores.
+4. php tests/test_motor.php: OK, 5 pruebas superadas.
+5. Servidor PHP integrado: index.php, investigador.php, ayuda.php y api/status.php responden HTTP 200.
+6. La página principal informa cuando MySQL no está conectado; api/status.php devuelve database=false en el entorno de construcción.
+7. Documento raíz: DOCUMENTO_RAIZ_INVESTIGACION_G8.docx coincide byte a byte con el archivo G8_Romero_García_proyecto_word (2).docx recibido como fuente rectora.
+
+CASOS UNITARIOS
+- Matriz AHP igualitaria, CR = 0.
+- Activación de R3 y R4 con niveles de simulación.
+- Activación R1.
+- Activación R2.
+- Perfil sin regla activada: no se fuerza una recomendación.
+- Matriz contradictoria: CR >= 0,10 y reglas bloqueadas.
+
+NO VERIFICADO EN ESTE ENTORNO
+La extensión pdo_mysql y un servidor MySQL no están disponibles aquí. Por tanto, no se pudo verificar la conexión real, la persistencia de evaluaciones ni la descarga de adjuntos desde MySQL. Debe importarse database/motor_ahp.sql y probarse en la instalación WAMP del usuario.
+La interfaz visual en navegador y la carga de archivos a través de Apache/MySQL deben verificarse en WAMP local. En este entorno se comprobó sintaxis, pruebas unitarias y respuestas HTTP con el servidor PHP integrado.
+
+ALCANCE
+Las pruebas de software no constituyen validación empírica o científica. Los juicios AHP y las reglas deberán justificarse y validarse con el procedimiento de investigación.

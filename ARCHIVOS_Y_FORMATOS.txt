@@ -1,0 +1,39 @@
+FORMATOS QUE RECIBE PLANIFICASOFT
+
+FORMULARIO
+La entrada principal es el formulario web. La empresa escribe:
+- empresa y nombre del proyecto;
+- objetivo y descripción;
+- nivel 1–5 de C1, C2, C3 y C4;
+- evidencia breve opcional para cada criterio.
+
+ARCHIVOS ADJUNTOS
+Acepta: PDF, DOCX, DOC, XLSX, XLS, CSV, TXT, PPTX, PNG, JPG y JPEG.
+Máximo: 8 archivos por evaluación y 12 MB por archivo.
+Los documentos quedan almacenados en storage/uploads y aparecen en el historial interno.
+La aplicación no lee ni extrae automáticamente el contenido de estos archivos.
+
+NO SON ARCHIVOS QUE LA EMPRESA DEBA SUBIR
+- No debe subir matrices AHP de Saaty.
+- No necesita cargar JSON de comparaciones.
+- No necesita XLSX con pesos o fórmulas.
+Los juicios AHP se registran por el equipo investigador en el panel interno.
+
+DOCUMENTOS RECOMENDADOS COMO RESPALDO
+- ficha o documento de descripción del proyecto;
+- requisitos o historias de usuario;
+- cronograma y presupuesto;
+- diagrama de arquitectura e integraciones;
+- riesgos, cambios y restricciones externas;
+- perfiles y responsabilidades del equipo.
+
+SALIDAS DEL SISTEMA
+- pesos de prioridad de los cuatro criterios;
+- lambda máximo, CI y CR;
+- reglas R1–R4 activadas;
+- prescripción metodológica y prácticas de soporte;
+- advertencias cuando AHP no sea consistente, la matriz sea de demostración o haya conflicto entre reglas.
+- registro en MySQL y adjuntos asociados.
+
+AYUDA EN LA APLICACIÓN
+En la página principal existe un enlace “Ayuda y términos” con las preguntas, niveles, tipos de archivos, límites, explicación de resultados y enlaces a la plantilla y ejemplo CONCE SUR.

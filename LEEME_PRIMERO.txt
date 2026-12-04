@@ -1,0 +1,61 @@
+PLANIFICASOFT - MOTOR AHP + REGLAS ADAPTATIVAS
+Versión alineada al documento raíz G8_Romero_García_proyecto_word (2).docx
+
+QUÉ HAY EN ESTE PAQUETE
+1. Aplicación PHP + MySQL para WAMP.
+2. Formulario empresarial sencillo: empresa, proyecto, objetivo, descripción y cuatro criterios con escala 1–5.
+3. Carga de documentos de respaldo (PDF, DOCX, DOC, XLSX, XLS, CSV, TXT, PPTX, PNG y JPG).
+4. Panel interno del investigador para registrar las seis comparaciones AHP de los cuatro criterios.
+5. Motor AHP: normalización por columnas, promedio de filas, CI y CR.
+6. Motor de reglas R1–R4 basado en la Tabla 5 del proyecto.
+7. Plantilla vacía de ficha de proyecto y ejemplo simulado de CONCE SUR.
+8. Guías de usuario, glosario, instalación WAMP, código y alineación con el documento raíz; también una página de ayuda dentro de la aplicación.
+9. El documento raíz de investigación original, incluido sin modificaciones.
+
+INSTALACIÓN RÁPIDA
+- Descomprima el ZIP.
+- Copie la carpeta Motor_AHP_WAMP_RAIZ en C:\wamp64\www\
+- Importe database/motor_ahp.sql en phpMyAdmin.
+- Revise config/database.php.
+- Cambie INVESTIGATOR_PASSWORD en config/app.php.
+- Abra http://localhost/Motor_AHP_WAMP_RAIZ/
+- Consulte http://localhost/Motor_AHP_WAMP_RAIZ/ayuda.php para términos, archivos permitidos y ejemplos.
+- Para registrar juicios AHP, entre en http://localhost/Motor_AHP_WAMP_RAIZ/investigador.php
+
+QUÉ DEBE SUBIR LA EMPRESA
+La empresa NO debe subir matrices AHP ni archivos JSON de comparaciones. Debe completar el formulario empresarial y puede adjuntar documentos que respalden la información: descripción del proyecto, requisitos, cronograma, presupuesto, arquitectura, riesgos y descripción del equipo.
+La plantilla para preparar la información es:
+plantillas/PLANTILLA_FICHA_PROYECTO_PARA_SUBIR.docx
+El ejemplo simulado es:
+plantillas/EJEMPLO_FICHA_PROYECTO_CONCE_SUR_SIMULADO.docx
+También puede descargarlos desde la página principal o desde ayuda.php.
+
+IMPORTANTE SOBRE LOS ARCHIVOS
+Los adjuntos se guardan en storage/uploads para revisión del investigador. Esta versión NO extrae automáticamente el texto de PDF, Word o Excel. El formulario debe completarse manualmente.
+
+IMPORTANTE SOBRE AHP
+La matriz inicial contiene seis valores iguales a 1 y está marcada como DEMOSTRACIÓN. No representa juicios reales de expertos. Registre las valoraciones fundamentadas en el panel del investigador. El sistema solo guarda una nueva configuración si CR < 0,10.
+
+IMPORTANTE SOBRE LAS REGLAS
+Se implementan R1–R4 del apartado 7.4.1. Los niveles 1–2 se interpretan como bajo, 3 como moderado y 4–5 como alto para ejecutar las condiciones IF–THEN; esta interpretación debe confirmarse con el docente. Si se activan reglas con prescripciones incompatibles o variantes híbridas distintas, el motor solicita revisión y no inventa una combinación.
+
+PRUEBAS
+Desde una terminal en la carpeta de la aplicación ejecute:
+php tests/test_motor.php
+Resultado esperado: OK: 5 pruebas superadas.
+
+LEA ANTES DE USAR
+- docs/GUIA_USUARIO_EMPRESA.docx
+- docs/GUIA_INSTALACION_WAMP.docx
+- docs/GUIA_TECNICA_CODIGO_Y_MOTOR.docx
+- docs/GLOSARIO_TERMINOS_SISTEMA.docx
+- docs/ALINEACION_CON_DOCUMENTO_RAIZ.docx
+LÍMITES METODOLÓGICOS QUE DEBEN TENERSE PRESENTES
+- La matriz AHP inicial es igualitaria y solo permite probar el sistema. No debe usarse como evidencia.
+- El panel guarda una matriz consolidada de seis comparaciones. Si participan varios especialistas, el equipo investigador debe documentar cómo se llegó a esa matriz (por ejemplo, consenso o un procedimiento de agregación externo); esta versión no agrega automáticamente matrices individuales.
+- El documento raíz presenta las alternativas en la jerarquía, pero no especifica las matrices locales necesarias para una comparación AHP completa de las tres alternativas bajo cada criterio. Por ello, esta implementación calcula los pesos de los cuatro criterios y ejecuta las reglas R1–R4; no inventa comparaciones adicionales.
+- Los pesos AHP se adjuntan a las reglas como contexto trazable. El documento raíz no define una fórmula para que esos pesos cambien las condiciones IF–THEN, por lo que las reglas se activan con los niveles de la Tabla 3 y las condiciones de la Tabla 5.
+- La equivalencia 1–2 = bajo, 3 = moderado y 4–5 = alto permite ejecutar las reglas, pero debe confirmarse con el docente antes de recopilar datos reales.
+- La versión no implementa todavía el análisis de sensibilidad de ±10 % y ±20 % descrito en el apartado 7.5. Debe definirse primero cómo los pesos AHP intervienen cuantitativamente en la decisión.
+- No calcula porcentajes de mezcla de prácticas predictivas y adaptativas. Presenta las variantes híbridas A y B definidas en la Tabla 5.
+- Las pruebas de software no equivalen a validación científica. Esta última requiere escenarios documentados, juicios de especialistas y revisión del docente.

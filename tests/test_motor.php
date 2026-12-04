@@ -1,65 +1,56 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../src/DecisionEngine.php';
+require_once __DIR__ . '/../config/default_ahp.php';
 
-$base = dirname(__DIR__);
-$files = [
-    'CONCE_SUR' => $base . '/examples/01_CONCE_SUR.json',
-    'ANDESSOFT' => $base . '/examples/02_ANDESSOFT.json',
-    'RUTASUR' => $base . '/examples/03_RUTASUR_LOGISTICA.json',
-    'CR_INCONSISTENTE' => $base . '/examples/04_PRUEBA_CR_INCONSISTENTE.json',
-];
-$expectedWinners = ['CONCE_SUR' => 'adaptativa', 'ANDESSOFT' => 'adaptativa', 'RUTASUR' => 'predictiva'];
-$expectedScores = [
-    'CONCE_SUR' => ['adaptativa' => 0.392857142857, 'hibrida' => 0.321428571429, 'predictiva' => 0.285714285714],
-    'ANDESSOFT' => ['adaptativa' => 0.545454545455, 'hibrida' => 0.285714285714, 'predictiva' => 0.168831168831],
-    'RUTASUR' => ['predictiva' => 0.396825396825, 'hibrida' => 0.380952380952, 'adaptativa' => 0.222222222222],
-];
-$assert = static function (bool $condition, string $message): void {
-    if (!$condition) throw new RuntimeException($message);
-};
+function assertTrue(bool $condition, string $message): void {
+    if (!$condition) throw new RuntimeException('FALLO: ' . $message);
+}
+function baseProject(array $levels): array {
+    return [
+        'empresa' => 'Empresa de prueba', 'proyecto' => 'Sistema de prueba',
+        'objetivo' => 'Probar el motor', 'descripcion' => 'Caso de prueba automatizado.',
+        'tipo_dato' => 'simulacion', 'contexto_proyecto' => $levels,
+        'evidencias' => ['C1'=>'test','C2'=>'test','C3'=>'test','C4'=>'test'],
+    ];
+}
+$config = require __DIR__ . '/../config/default_ahp.php';
 
-foreach ($files as $name => $path) {
-    $data = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-    $result = DecisionEngine::calculate($data);
-    $cr = $result['diagnostico_matriz_criterios']['cr'];
-    echo $name . ': estado=' . $result['estado'] . ', CR_criterios=' . number_format($cr, 4, '.', '') . ', ganador=' . ($result['alternativa_prioritaria'] ?? 'ninguno') . PHP_EOL;
+// Prueba 1: AHP igualitario y conflicto explícito entre las variantes híbridas R3 y R4.
+$result = DecisionEngine::calculate(baseProject(['C1'=>4,'C2'=>4,'C3'=>4,'C4'=>2]), $config);
+assertTrue(abs($result['ahp']['cr']) < 1e-8, 'CR de matriz de igualdad debe ser cero.');
+assertTrue(count($result['reglas_adaptativas']['reglas_activadas']) === 2, 'Deben activarse R3 y R4.');
+assertTrue($result['reglas_adaptativas']['recomendacion']['alternativa'] === 'hibrida', 'R3+R4 deben identificar la familia híbrida.');
+assertTrue($result['reglas_adaptativas']['recomendacion']['estado'] === 'conflicto_entre_variantes_hibridas', 'R3 y R4 no deben fusionarse en una variante inventada.');
 
-    $assert(abs(array_sum(array_column($result['criterios'], 'peso_ahp')) - 1.0) < 1e-8, "Los pesos de criterios de {$name} no suman 1.");
-    foreach ($result['prioridades_locales_alternativas'] as $criterion => $priorities) {
-        $assert(abs(array_sum($priorities) - 1.0) < 1e-8, "Las prioridades locales {$criterion} de {$name} no suman 1.");
-    }
-    $assert(abs(array_sum($result['puntuaciones_globales_alternativas']) - 1.0) < 1e-8, "Las puntuaciones globales de {$name} no suman 1.");
+// Prueba 2: R1 para volatilidad alta y baja complejidad.
+$result = DecisionEngine::calculate(baseProject(['C1'=>5,'C2'=>1,'C3'=>3,'C4'=>4]), $config);
+assertTrue(in_array('R1', array_column($result['reglas_adaptativas']['reglas_activadas'], 'codigo'), true), 'Debe activarse R1.');
+assertTrue($result['reglas_adaptativas']['recomendacion']['alternativa'] === 'adaptativa', 'R1 debe recomendar adaptativa.');
 
-    if ($name === 'CR_INCONSISTENTE') {
-        $assert($result['estado'] === 'requiere_revision_de_consistencia', 'La matriz inconsistente no produjo el estado esperado.');
-        $assert($cr >= 0.10, 'La matriz deliberadamente inconsistente no superó el umbral CR.');
-        $assert($result['alternativa_prioritaria'] === null, 'No debe declararse ganadora una matriz inconsistente.');
-        continue;
-    }
+// Prueba 3: R2 para requisitos estables y presupuesto/plazo cerrados.
+$result = DecisionEngine::calculate(baseProject(['C1'=>1,'C2'=>3,'C3'=>5,'C4'=>4]), $config);
+assertTrue(in_array('R2', array_column($result['reglas_adaptativas']['reglas_activadas'], 'codigo'), true), 'Debe activarse R2.');
+assertTrue($result['reglas_adaptativas']['recomendacion']['alternativa'] === 'predictiva', 'R2 debe recomendar predictiva.');
 
-    $assert($result['estado'] === 'calculado_consistente', "El caso {$name} no alcanzó estado consistente.");
-    $assert(($result['alternativa_prioritaria'] ?? null) === $expectedWinners[$name], "El ganador del caso {$name} no coincide.");
-    foreach ($expectedScores[$name] as $alternative => $score) {
-        $actual = $result['puntuaciones_globales_alternativas'][$alternative];
-        $assert(abs($actual - $score) <= 1e-6, "La puntuación de {$alternative} en {$name} no coincide.");
-    }
+// Prueba 4: regla no definida en ese perfil -> no forzar recomendación.
+$result = DecisionEngine::calculate(baseProject(['C1'=>3,'C2'=>3,'C3'=>3,'C4'=>4]), $config);
+assertTrue($result['reglas_adaptativas']['numero_reglas_activadas'] === 0, 'No debe activarse regla con criterios moderados.');
+assertTrue($result['reglas_adaptativas']['recomendacion']['alternativa'] === null, 'No se debe forzar alternativa cuando ninguna regla se activa.');
+
+// Prueba 5: matriz contradictoria, el CR debe superar el umbral.
+$bad = $config;
+$bad['comparaciones'] = ['C1_C2'=>9,'C1_C3'=>1/9,'C1_C4'=>1,'C2_C3'=>9,'C2_C4'=>1,'C3_C4'=>1];
+try {
+    $badResult = DecisionEngine::calculate(baseProject(['C1'=>4,'C2'=>4,'C3'=>4,'C4'=>2]), $bad);
+    assertTrue($badResult['ahp']['cr'] >= 0.10, 'La matriz contradictoria debe superar CR 0,10.');
+    assertTrue($badResult['reglas_adaptativas'] === null, 'No se deben activar reglas si AHP no es consistente.');
+} catch (Throwable $e) {
+    throw $e;
 }
 
-// Comprueba que el criterio C4 se interprete en sentido inverso: poca experiencia implica mayor necesidad de apoyo.
-$conce = json_decode(file_get_contents($files['CONCE_SUR']), true, 512, JSON_THROW_ON_ERROR);
-$conceResult = DecisionEngine::calculate($conce);
-$c4 = null;
-foreach ($conceResult['integracion_reglas_adaptativas']['reglas'] as $rule) {
-    if ($rule['codigo'] === 'C4') $c4 = $rule;
-}
-$assert($c4 !== null && abs($c4['factor_necesidad_adaptacion'] - 1.0) < 1e-8, 'C4 bajo debe activar el mayor factor de necesidad de apoyo.');
-
-// Comprueba rechazo de una valoración fuera de la escala de Saaty.
-$bad = $conce;
-$bad['comparaciones_criterios']['C1_C2'] = 1.7;
-$rejected = false;
-try { DecisionEngine::calculate($bad); } catch (InvalidArgumentException $e) { $rejected = true; }
-$assert($rejected, 'El motor no rechazó una valoración fuera de la escala de Saaty.');
-
-echo "Todas las pruebas automáticas del motor finalizaron correctamente.\n";
+echo "OK: 5 pruebas superadas.\n";
+echo "- AHP por normalización de columnas y promedio de filas.\n";
+echo "- R1, R2, R3 y R4 y combinación de reglas.\n";
+echo "- Sin regla activa no se fuerza una recomendación.\n";
+echo "- Matriz inconsistente bloquea las reglas.\n";
