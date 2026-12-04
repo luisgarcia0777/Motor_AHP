@@ -13,6 +13,40 @@ final class DecisionEngine
         'C4' => 'Capacidad y experiencia del equipo de trabajo',
     ];
 
+    /**
+     * Ejecuta el cálculo AHP interno independientemente de que la IA haya podido
+     * clasificar los cuatro criterios. Los pesos provienen exclusivamente de la
+     * matriz de juicios de especialistas guardada por el investigador.
+     */
+    public static function calculateAHP(array $ahpConfig): array
+    {
+        $labels = array_keys(self::CRITERIA);
+        $comparisons = $ahpConfig['comparaciones'] ?? [];
+        $matrix = AhpEngine::buildCriteriaMatrix($labels, $comparisons);
+        $calculation = AhpEngine::priorities($matrix);
+        $weights = array_combine($labels, $calculation['weights']);
+        $isDemo = ($ahpConfig['estado'] ?? 'demostracion_pendiente') !== 'validada';
+
+        return [
+            'metodo_pesos' => $calculation['method'],
+            'comparaciones_criterios' => $comparisons,
+            'matriz' => $calculation['matrix'],
+            'sumas_columnas' => $calculation['column_sums'],
+            'matriz_normalizada' => $calculation['normalized_matrix'],
+            'pesos' => $weights,
+            'lambda_max' => $calculation['lambda_max'],
+            'ci' => $calculation['ci'],
+            'ri' => $calculation['ri'],
+            'cr' => $calculation['cr'],
+            'consistente' => $calculation['consistent'],
+            'umbral' => AhpEngine::CR_THRESHOLD,
+            'fuente_juicios' => $ahpConfig['fuente'] ?? 'No especificada',
+            'numero_evaluadores' => (int)($ahpConfig['evaluadores'] ?? 0),
+            'estado_configuracion' => $ahpConfig['estado'] ?? 'demostracion_pendiente',
+            'provisional' => $isDemo,
+        ];
+    }
+
     public static function calculate(array $project, array $ahpConfig, array $documents = []): array
     {
         foreach (['empresa','proyecto','objetivo','descripcion','contexto_proyecto'] as $field) {
@@ -40,23 +74,19 @@ final class DecisionEngine
             ];
         }
 
-        $labels = array_keys(self::CRITERIA);
-        $matrix = AhpEngine::buildCriteriaMatrix($labels, $ahpConfig['comparaciones'] ?? []);
-        $ahp = AhpEngine::priorities($matrix);
-        $weights = array_combine($labels, $ahp['weights']);
-        $isDemo = ($ahpConfig['estado'] ?? 'demostracion_pendiente') !== 'validada';
-
+        $ahpBlock = self::calculateAHP($ahpConfig);
+        $isDemo = (bool)$ahpBlock['provisional'];
         $rules = null;
-        if ($ahp['consistent']) {
-            $rules = AdaptiveRules::evaluate($normalizedLevels, $weights);
+        if ($ahpBlock['consistente']) {
+            $rules = AdaptiveRules::evaluate($normalizedLevels, $ahpBlock['pesos']);
         }
 
         $warnings = [];
-        if (!$ahp['consistent']) {
-            $warnings[] = 'La configuración interna de ponderaciones no superó la verificación de consistencia. No se activó una prescripción; contacte al responsable del sistema.';
+        if (!$ahpBlock['consistente']) {
+            $warnings[] = 'La configuración interna de ponderaciones no superó la verificación de consistencia. No se activó una prescripción; revise los juicios de especialistas.';
         }
         if ($isDemo) {
-            $warnings[] = 'El sistema está en modo de demostración. La recomendación es provisional hasta que el equipo investigador complete y valide la configuración interna.';
+            $warnings[] = 'El sistema está en modo de demostración. La matriz AHP debe sustituirse por juicios fundamentados de especialistas antes de presentar resultados como investigación.';
         }
         if ($rules && $rules['recomendacion']['estado'] === 'conflicto_entre_reglas') {
             $warnings[] = 'Hay reglas con prescripciones distintas. El motor no fuerza una metodología única; requiere revisión especializada.';
@@ -74,30 +104,13 @@ final class DecisionEngine
                 'descripcion' => trim((string)$project['descripcion']),
             ],
             'criterios' => $criterionRows,
-            'ahp' => [
-                'metodo_pesos' => $ahp['method'],
-                'comparaciones_criterios' => $ahpConfig['comparaciones'],
-                'matriz' => $ahp['matrix'],
-                'sumas_columnas' => $ahp['column_sums'],
-                'matriz_normalizada' => $ahp['normalized_matrix'],
-                'pesos' => $weights,
-                'lambda_max' => $ahp['lambda_max'],
-                'ci' => $ahp['ci'],
-                'ri' => $ahp['ri'],
-                'cr' => $ahp['cr'],
-                'consistente' => $ahp['consistent'],
-                'umbral' => AhpEngine::CR_THRESHOLD,
-                'fuente_juicios' => $ahpConfig['fuente'] ?? 'No especificada',
-                'numero_evaluadores' => (int)($ahpConfig['evaluadores'] ?? 0),
-                'estado_configuracion' => $ahpConfig['estado'] ?? 'demostracion_pendiente',
-                'provisional' => $isDemo,
-            ],
+            'ahp' => $ahpBlock,
             'reglas_adaptativas' => $rules,
             'documentos_adjuntos' => $documents,
             'advertencias' => $warnings,
-            'estado' => !$ahp['consistent'] ? 'requiere_revision_ahp'
+            'estado' => !$ahpBlock['consistente'] ? 'requiere_revision_ahp'
                 : ($isDemo ? 'demostracion_pendiente_de_juicios' : (in_array(($rules['recomendacion']['estado'] ?? ''), ['conflicto_entre_reglas','conflicto_entre_variantes_hibridas'], true) ? 'revision_por_conflicto' : (($rules['recomendacion']['estado'] ?? '') === 'revision_requerida' ? 'revision_requerida' : 'evaluacion_calculada'))),
-            'alcance' => 'El motor aplica AHP para ponderar los cuatro criterios y usa las reglas R1–R4 del apartado 7.4.1 para generar una prescripción. No calcula porcentajes de mezcla entre prácticas predictivas y adaptativas.',
+            'alcance' => 'El motor calcula AHP con la matriz de juicios de especialistas y aplica las reglas R1–R4 cuando la lectura del proyecto contiene niveles suficientes. No calcula porcentajes de mezcla entre prácticas predictivas y adaptativas.',
         ];
     }
 

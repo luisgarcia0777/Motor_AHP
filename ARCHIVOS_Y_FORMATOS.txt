@@ -1,39 +1,20 @@
-FORMATOS QUE RECIBE PLANIFICASOFT
+ARCHIVOS QUE PUEDE ADJUNTAR LA EMPRESA
+PDF, DOC, DOCX, RTF, ODT, PPT, PPTX, XLS, XLSX, CSV, TSV, TXT, PNG, JPG y JPEG.
+Maximo 8 archivos, 12 MB por archivo y 25 MB total.
 
-FORMULARIO
-La entrada principal es el formulario web. La empresa escribe:
-- empresa y nombre del proyecto;
-- objetivo y descripción;
-- nivel 1–5 de C1, C2, C3 y C4;
-- evidencia breve opcional para cada criterio.
+FLUJO
+Los documentos se envian al servicio IA configurado para lectura preliminar. La IA extrae resumen, objetivo, descripcion, criterios C1-C4, confianza, evidencias, fuentes y vacios. PHP calcula AHP y reglas R1-R4. La evaluacion queda pendiente de revision del investigador.
 
-ARCHIVOS ADJUNTOS
-Acepta: PDF, DOCX, DOC, XLSX, XLS, CSV, TXT, PPTX, PNG, JPG y JPEG.
-Máximo: 8 archivos por evaluación y 12 MB por archivo.
-Los documentos quedan almacenados en storage/uploads y aparecen en el historial interno.
-La aplicación no lee ni extrae automáticamente el contenido de estos archivos.
+IMPORTANTE
+Los archivos Office se analizan principalmente por texto; graficos o diagramas incrustados pueden no extraerse. Para visuales importantes, adjunte tambien un PDF o una imagen.
+No adjunte contrasenas ni datos personales/confidenciales innecesarios. Se requiere consentimiento para enviar los datos al servicio IA.
 
-NO SON ARCHIVOS QUE LA EMPRESA DEBA SUBIR
-- No debe subir matrices AHP de Saaty.
-- No necesita cargar JSON de comparaciones.
-- No necesita XLSX con pesos o fórmulas.
-Los juicios AHP se registran por el equipo investigador en el panel interno.
+ANALISIS DOCUMENTAL MEDIANTE IA
+PDF: lectura de texto y páginas visuales.
+DOC/DOCX/RTF/ODT y PPT/PPTX: extracción principalmente textual; imágenes y gráficos incrustados pueden omitirse.
+XLS/XLSX/CSV/TSV: procesamiento estructurado de hoja; pueden procesarse hasta las primeras 1.000 filas por hoja.
+PNG/JPG/JPEG: lectura visual directa.
+Para diagramas dentro de Word o PowerPoint, exporte una copia PDF y adjúntela también.
 
-DOCUMENTOS RECOMENDADOS COMO RESPALDO
-- ficha o documento de descripción del proyecto;
-- requisitos o historias de usuario;
-- cronograma y presupuesto;
-- diagrama de arquitectura e integraciones;
-- riesgos, cambios y restricciones externas;
-- perfiles y responsabilidades del equipo.
-
-SALIDAS DEL SISTEMA
-- pesos de prioridad de los cuatro criterios;
-- lambda máximo, CI y CR;
-- reglas R1–R4 activadas;
-- prescripción metodológica y prácticas de soporte;
-- advertencias cuando AHP no sea consistente, la matriz sea de demostración o haya conflicto entre reglas.
-- registro en MySQL y adjuntos asociados.
-
-AYUDA EN LA APLICACIÓN
-En la página principal existe un enlace “Ayuda y términos” con las preguntas, niveles, tipos de archivos, límites, explicación de resultados y enlaces a la plantilla y ejemplo CONCE SUR.
+GUIA ADICIONAL
+docs/GUIA_CONFIGURAR_IA_OPENAI.docx: creacion/configuracion de clave API, extensiones WAMP, privacidad y prueba del analisis automatico.

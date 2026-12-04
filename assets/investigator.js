@@ -1,83 +1,28 @@
 (() => {
   const $ = s => document.querySelector(s);
   const values = [1/9,1/8,1/7,1/6,1/5,1/4,1/3,1/2,1,2,3,4,5,6,7,8,9];
-  const fmt = value => value < 1 ? `1/${Math.round(1/value)}` : String(value);
-  document.querySelectorAll('[data-pair]').forEach(select => {
-    select.innerHTML = values.map(v => `<option value="${v}" ${v===1?'selected':''}>${fmt(v)}</option>`).join('');
-  });
-  function comparisons() {
-    const output = {};
-    document.querySelectorAll('[data-pair]').forEach(select => output[select.dataset.pair] = Number(select.value));
-    return output;
-  }
-  function showPreview(data) {
-    const box = $('#ahpPreview'); box.classList.remove('hidden');
-    const p = data.resultado || data.diagnostico || {};
-    if (!data.ok) { box.textContent = data.error || 'No fue posible calcular la matriz.'; return; }
-    const weights = p.pesos || {};
-    box.innerHTML = `<h3>Diagnóstico AHP</h3><p>λ máximo: ${(p.lambda_max||0).toFixed(5)} · CI: ${(p.ci||0).toFixed(5)} · RI: ${(p.ri||0).toFixed(2)} · CR: ${(p.cr||0).toFixed(5)}</p><p class="${p.consistente?'valid-text':'invalid-text'}">${p.consistente?'CR < 0,10: matriz consistente.':'CR ≥ 0,10: revise las comparaciones.'}</p><div class="preview-weights">${Object.entries(weights).map(([k,v])=>`<span>${k}: ${(v*100).toFixed(2)} %</span>`).join('')}</div>`;
-  }
-  async function preview() {
-    $('#ahpStatus').textContent = 'Calculando…';
-    try {
-      const r = await fetch('api/preview_ahp.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({comparaciones:comparisons()})});
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || 'Error de cálculo');
-      showPreview(j); $('#ahpStatus').textContent = 'Vista previa calculada.';
-    } catch(e) { $('#ahpStatus').textContent = e.message; }
-  }
-  async function save() {
-    const source = $('#sourceNote').value.trim();
-    const evaluators = Number($('#evaluators').value);
-    if (!source || !Number.isInteger(evaluators) || evaluators < 1) { $('#ahpStatus').textContent = 'Indique fuente de los juicios y cantidad de evaluadores.'; return; }
-    $('#saveAHP').disabled = true; $('#ahpStatus').textContent = 'Validando y guardando…';
-    try {
-      const r = await fetch('api/save_ahp_config.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({comparaciones:comparisons(),fuente:source,evaluadores})});
-      const j = await r.json();
-      if (!r.ok || !j.ok) { if(j.diagnostico) showPreview({ok:true,resultado:j.diagnostico}); throw new Error(j.error || 'No se pudo guardar.'); }
-      showPreview({ok:true,resultado:j.diagnostico});
-      $('#ahpStatus').textContent = 'Matriz guardada como configuración activa. Actualice la página principal.';
-    } catch(e) { $('#ahpStatus').textContent = e.message; }
-    finally { $('#saveAHP').disabled = false; }
-  }
-  async function loadHistory() {
-    $('#historyList').textContent = 'Consultando evaluaciones…';
-    try {
-      const r = await fetch('api/history.php'); const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || 'No se pudo consultar.');
-      if (!j.items.length) { $('#historyList').textContent = 'No hay evaluaciones registradas.'; return; }
-      $('#historyList').innerHTML = j.items.map(item=>`<div class="history-item"><div><b>${escapeHtml(item.empresa)}</b><small>${escapeHtml(item.proyecto)} · ${escapeHtml(item.creado_en)}</small></div><span>${escapeHtml(item.estado)}</span><button class="btn btn-small" data-record="${item.id}">Ver</button></div>`).join('');
-      document.querySelectorAll('[data-record]').forEach(button=>button.addEventListener('click',()=>openRecord(button.dataset.record)));
-    } catch(e) { $('#historyList').textContent = e.message; }
-  }
-  function escapeHtml(value) { return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  async function openRecord(id) {
-    const box = $('#evaluationDetail'); box.classList.remove('hidden'); box.textContent = 'Cargando…';
-    try {
-      const r = await fetch(`api/get_evaluation.php?id=${encodeURIComponent(id)}`); const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || 'No se pudo abrir.');
-      const e = j.evaluacion;
-      box.innerHTML = `<h3>${escapeHtml(e.empresa)} — ${escapeHtml(e.proyecto)}</h3><p>Estado: ${escapeHtml(e.estado)}</p><h4>Documentos recibidos</h4>${e.documentos.length ? e.documentos.map(d=>`<div class="file-item"><span>${escapeHtml(d.nombre_original)}</span><small>${(Number(d.tamano_bytes)/1024).toFixed(1)} KB</small><a class="btn btn-small" href="api/download_document.php?id=${d.id}">Descargar</a></div>`).join('') : '<p>No hay adjuntos.</p>'}<h4>Prescripción</h4><p>${escapeHtml(e.resultado.reglas_adaptativas?.recomendacion?.titulo || 'Sin recomendación')}</p><details><summary>Ver JSON del resultado</summary><pre>${escapeHtml(JSON.stringify(e.resultado,null,2))}</pre></details>`;
-    } catch(e) { box.textContent=e.message; }
-  }
+  const labels = {C1:'Cambios en los requisitos',C2:'Complejidad y arquitectura técnica',C3:'Restricciones de costo y tiempo',C4:'Capacidad y experiencia del equipo'};
+  const fmt = v => v < 1 ? `1/${Math.round(1/v)}` : String(v);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.querySelectorAll('[data-pair]').forEach(select => select.innerHTML=values.map(v=>`<option value="${v}" ${v===1?'selected':''}>${fmt(v)}</option>`).join(''));
+  let activeEvaluationId = null;
 
-  async function loadCurrentConfig() {
-    try {
-      const r = await fetch('api/current_ahp_config.php'); const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || 'No se pudo leer la configuración.');
-      const config = j.config;
-      Object.entries(config.comparaciones || {}).forEach(([key,value]) => {
-        const select = document.querySelector(`[data-pair="${key}"]`);
-        if (select) select.value = String(value);
-      });
-      $('#sourceNote').value = config.fuente || '';
-      $('#evaluators').value = config.evaluadores || 1;
-      $('#ahpStatus').textContent = `Configuración cargada: ${config.estado}. CR actual: ${Number(config.cr || 0).toFixed(4)}.`;
-    } catch (e) { $('#ahpStatus').textContent = e.message; }
-  }
-
-  $('#previewAHP').addEventListener('click',preview);
-  $('#saveAHP').addEventListener('click',save);
-  $('#loadHistory').addEventListener('click',loadHistory);
-  loadCurrentConfig();
+  function comparisons(){const obj={};document.querySelectorAll('[data-pair]').forEach(s=>obj[s.dataset.pair]=Number(s.value));return obj;}
+  function showPreview(data){const box=$('#ahpPreview');box.classList.remove('hidden');const p=data.resultado||data.diagnostico||{};const weights=p.pesos||{};box.innerHTML=`<h3>Diagnóstico AHP</h3><p>λ máximo: ${Number(p.lambda_max||0).toFixed(5)} · CI: ${Number(p.ci||0).toFixed(5)} · RI: ${Number(p.ri||0).toFixed(2)} · CR: ${Number(p.cr||0).toFixed(5)}</p><p class="${p.consistente?'valid-text':'invalid-text'}">${p.consistente?'CR < 0,10: matriz consistente.':'CR ≥ 0,10: revise las comparaciones.'}</p><div class="preview-weights">${Object.entries(weights).map(([k,v])=>`<span>${esc(k)}: ${(Number(v)*100).toFixed(2)}%</span>`).join('')}</div>`;}
+  async function preview(){ $('#ahpStatus').textContent='Calculando…';try{const r=await fetch('api/preview_ahp.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({comparaciones:comparisons()})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'Error de cálculo');showPreview(j);$('#ahpStatus').textContent='Vista previa calculada.';}catch(e){$('#ahpStatus').textContent=e.message;}}
+  async function save(){const source=$('#sourceNote').value.trim();const evaluators=Number($('#evaluators').value);if(!source||!Number.isInteger(evaluators)||evaluators<1){$('#ahpStatus').textContent='Indique fuente de los juicios y cantidad de evaluadores.';return;}$('#saveAHP').disabled=true;$('#ahpStatus').textContent='Validando y guardando…';try{const r=await fetch('api/save_ahp_config.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({comparaciones:comparisons(),fuente:source,evaluadores})});const j=await r.json();if(!r.ok||!j.ok){if(j.diagnostico)showPreview({ok:true,resultado:j.diagnostico});throw new Error(j.error||'No se pudo guardar.');}showPreview({ok:true,resultado:j.diagnostico});$('#ahpStatus').textContent='Matriz AHP validada y guardada. Las nuevas evaluaciones utilizarán estos pesos.';loadHistory();}catch(e){$('#ahpStatus').textContent=e.message;}finally{$('#saveAHP').disabled=false;}}
+  function reviewCard(code,row){const level=row?.nivel;if(level===null||level===undefined){return `<option value="">Sin nivel</option>`+ [1,2,3,4,5].map(v=>`<option value="${v}">${v} · ${['','Muy bajo','Bajo','Moderado','Alto','Crítico / Muy alto'][v]}</option>`).join('');}return [1,2,3,4,5].map(v=>`<option value="${v}" ${Number(level)===v?'selected':''}>${v} · ${['','Muy bajo','Bajo','Moderado','Alto','Crítico / Muy alto'][v]}</option>`).join('');}
+  async function loadHistory(){const box=$('#historyList');box.textContent='Consultando evaluaciones…';try{const r=await fetch('api/history.php');const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'No se pudo consultar.');if(!j.items.length){box.textContent='No hay evaluaciones registradas.';return;}box.innerHTML=j.items.map(item=>`<div class="history-item"><div><b>${esc(item.empresa)}</b><small>${esc(item.proyecto)} · ${esc(item.creado_en)}</small></div><span>${esc(item.estado_revision||'pendiente_revision')}</span><button class="btn btn-small" data-record="${item.id}">Revisar</button></div>`).join('');document.querySelectorAll('[data-record]').forEach(btn=>btn.addEventListener('click',()=>openRecord(btn.dataset.record)));}catch(e){box.textContent=e.message;}}
+  async function openRecord(id){activeEvaluationId=Number(id);const box=$('#evaluationDetail');box.classList.remove('hidden');box.textContent='Cargando análisis y documentos…';try{const r=await fetch(`api/get_evaluation.php?id=${encodeURIComponent(id)}`);const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'No se pudo abrir.');const e=j.evaluacion;const result=e.resultado||{};const ai=result.preanalisis_ia||{};const rawCriteria=result.criterios||{};const criteria=Object.fromEntries(['C1','C2','C3','C4'].map(code=>[code,Object.assign({},ai.criterios?.[code]||{},rawCriteria[code]||{})]));const docs=(e.documentos||[]).map(d=>`<div class="file-item"><span>${esc(d.nombre_original)}</span><small>${(Number(d.tamano_bytes)/1024).toFixed(1)} KB</small><a class="btn btn-small" href="api/download_document.php?id=${d.id}">Descargar</a></div>`).join('');
+      const formRows=Object.keys(labels).map(code=>{const row=criteria[code]||ai.criterios?.[code]||{};const confidence=Math.round(Number(row.confianza_ia_original??row.confianza_ia??row.confianza??0)*100);const evidence=row.evidencias_ia||row.evidencias||[];const refs=row.referencias_fuente||[];return `<div class="review-criterion"><label><b>${code} · ${labels[code]}</b><select data-review-level="${code}">${reviewCard(code,row)}</select></label><small>Confianza IA: ${confidence}% · Nivel propuesto: ${row.nivel_ia_original??row.nivel??'Sin determinar'}</small><p>${esc(row.justificacion_ia||row.justificacion||'Sin justificación disponible.')}</p>${evidence.length?`<ul>${evidence.map(x=>`<li>“${esc(x)}”</li>`).join('')}</ul>`:''}${refs.length?`<small>Fuente: ${refs.map(esc).join(' · ')}</small>`:''}</div>`;}).join('');
+      const weights=result.ahp?.pesos||{};const ahpInfo=result.ahp?`<p>CR: ${Number(result.ahp.cr).toFixed(5)} · CI: ${Number(result.ahp.ci).toFixed(5)} · Consistente: ${result.ahp.consistente?'Sí':'No'} · Estado: ${esc(result.ahp.estado_configuracion||'')}</p><div class="preview-weights">${Object.entries(weights).map(([k,v])=>`<span>${esc(k)} ${(Number(v)*100).toFixed(2)}%</span>`).join('')}</div>`:'<p>AHP no se calculó porque falta información en uno o más criterios.</p>';
+      box.innerHTML=`<div class="detail-head"><div><h3>${esc(e.empresa)} — ${esc(e.proyecto)}</h3><p>Registro #${e.id} · Revisión: <b>${esc(e.estado_revision)}</b></p></div><span class="state-pill">${esc(result.estado||e.estado)}</span></div><h4>Resumen generado por IA</h4><p>${esc(ai.resumen||'No disponible')}</p><h4>Datos del proyecto detectados</h4><p><b>Objetivo:</b> ${esc(ai.proyecto_detectado?.objetivo||e.entrada?.objetivo||'No identificado')}</p><p><b>Descripción:</b> ${esc(ai.proyecto_detectado?.descripcion||e.entrada?.descripcion||'No identificada')}</p><h4>Documentos adjuntos</h4>${docs||'<p>No hay documentos.</p>'}<h4>Revisión de los cuatro criterios</h4><p class="muted">Revise las evidencias y cambie el nivel en los selectores si la interpretación automática no coincide con los documentos.</p>${formRows}<label class="review-note-label">Observaciones del investigador<textarea id="reviewNote" rows="3" placeholder="Indique correcciones, decisiones o justificación de los ajustes.">${esc(e.revision?.nota_investigador||'')}</textarea></label><h4>Diagnóstico AHP</h4>${ahpInfo}<div class="review-actions"><button class="btn btn-outline" id="saveReview">Guardar revisión</button><button class="btn btn-primary" id="approveReview">Aprobar evaluación</button><span id="reviewStatus" class="form-status"></span></div><details><summary>Ver JSON completo del preanálisis</summary><pre>${esc(JSON.stringify(result,null,2))}</pre></details>`;
+      $('#saveReview').addEventListener('click',()=>submitReview('guardar'));
+      $('#approveReview').addEventListener('click',()=>submitReview('aprobar'));
+    }catch(e){box.textContent=e.message;}}
+  async function submitReview(action){const status=$('#reviewStatus');status.textContent='Guardando revisión…';const levels={};document.querySelectorAll('[data-review-level]').forEach(s=>levels[s.dataset.reviewLevel]=s.value||null);try{const r=await fetch('api/review_evaluation.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:activeEvaluationId,action,niveles:levels,nota:$('#reviewNote').value})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'No se pudo guardar la revisión.');status.textContent=j.mensaje;loadHistory();openRecord(activeEvaluationId);}catch(e){status.textContent=e.message;}}
+  async function loadCurrentConfig(){try{const r=await fetch('api/current_ahp_config.php');const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||'No se pudo leer la configuración.');const config=j.config;Object.entries(config.comparaciones||{}).forEach(([key,value])=>{const select=document.querySelector(`[data-pair="${key}"]`);if(select)select.value=String(value);});$('#sourceNote').value=config.fuente||'';$('#evaluators').value=config.evaluadores||1;$('#ahpStatus').textContent=`Configuración: ${config.estado}. CR actual: ${Number(config.cr||0).toFixed(4)}.`;}catch(e){$('#ahpStatus').textContent=e.message;}}
+  async function loadSystemStatus(){try{const r=await fetch('api/status.php');const j=await r.json();const ai=j.ai||{};$('#aiStatusLine').textContent=ai.configured&&ai.curl?`IA configurada (${ai.model}). AHP: ${j.ahp?.estado||'sin configurar'}.`:'IA no lista: configure config/ai.php y active cURL en WAMP.';}catch(e){$('#aiStatusLine').textContent='No se pudo comprobar la configuración.';}}
+  $('#previewAHP').addEventListener('click',preview);$('#saveAHP').addEventListener('click',save);$('#loadHistory').addEventListener('click',loadHistory);
+  loadCurrentConfig();loadHistory();loadSystemStatus();
 })();

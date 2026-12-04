@@ -16,6 +16,11 @@ function baseProject(array $levels): array {
 }
 $config = require __DIR__ . '/../config/default_ahp.php';
 
+// Prueba adicional: el cálculo de pesos AHP es independiente de la clasificación documental C1-C4.
+$ahpOnly = DecisionEngine::calculateAHP($config);
+assertTrue(isset($ahpOnly['pesos']['C1'], $ahpOnly['cr']), 'AHP debe poder calcular pesos sin niveles de proyecto.');
+assertTrue(abs(array_sum($ahpOnly['pesos']) - 1.0) < 1e-8, 'Los pesos AHP deben sumar 1.');
+
 // Prueba 1: AHP igualitario y conflicto explícito entre las variantes híbridas R3 y R4.
 $result = DecisionEngine::calculate(baseProject(['C1'=>4,'C2'=>4,'C3'=>4,'C4'=>2]), $config);
 assertTrue(abs($result['ahp']['cr']) < 1e-8, 'CR de matriz de igualdad debe ser cero.');
@@ -49,8 +54,9 @@ try {
     throw $e;
 }
 
-echo "OK: 5 pruebas superadas.\n";
+echo "OK: 6 pruebas superadas.\n";
 echo "- AHP por normalización de columnas y promedio de filas.\n";
 echo "- R1, R2, R3 y R4 y combinación de reglas.\n";
 echo "- Sin regla activa no se fuerza una recomendación.\n";
-echo "- Matriz inconsistente bloquea las reglas.\n";
+echo "- Matriz inconsistente bloquea las reglas.
+- Cálculo AHP independiente de la extracción de niveles C1-C4.\n";

@@ -21,11 +21,15 @@ CREATE TABLE IF NOT EXISTS evaluaciones (
     proyecto VARCHAR(255) NOT NULL,
     tipo_dato VARCHAR(40) NOT NULL DEFAULT 'evaluacion',
     estado VARCHAR(80) NOT NULL,
+    estado_revision VARCHAR(40) NOT NULL DEFAULT 'pendiente_revision',
     entrada_json LONGTEXT NOT NULL,
     resultado_json LONGTEXT NOT NULL,
+    revision_json LONGTEXT NULL,
     creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    revisado_en TIMESTAMP NULL DEFAULT NULL,
     INDEX idx_empresa (empresa),
-    INDEX idx_creado_en (creado_en)
+    INDEX idx_creado_en (creado_en),
+    INDEX idx_revision (estado_revision)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS documentos (
@@ -41,8 +45,8 @@ CREATE TABLE IF NOT EXISTS documentos (
     INDEX idx_evaluacion (evaluacion_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Matriz inicial solo para demostración. Los seis valores 1 representan igualdad;
--- sustituir por juicios fundamentados de especialistas desde investigador.php.
+-- Configuración inicial exclusivamente demostrativa. Sustituir por juicios
+-- obtenidos de especialistas y validados (CR < 0,10) desde el panel interno.
 INSERT INTO configuracion_ahp
     (comparaciones_json, pesos_json, fuente_juicios, numero_evaluadores, ci, cr, estado, activo)
 SELECT

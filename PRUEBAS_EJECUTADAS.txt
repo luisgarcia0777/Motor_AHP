@@ -1,25 +1,35 @@
-PRUEBAS TÉCNICAS DEL PAQUETE RAÍZ
+PRUEBAS TÉCNICAS DEL PAQUETE RAÍZ — PLANIFICASOFT 3.1.0
 
 Comprobaciones realizadas en el entorno de construcción:
 1. php -l en todos los archivos PHP: sin errores de sintaxis.
 2. node --check en assets/app.js: sin errores.
 3. node --check en assets/investigator.js: sin errores.
-4. php tests/test_motor.php: OK, 5 pruebas superadas.
-5. Servidor PHP integrado: index.php, investigador.php, ayuda.php y api/status.php responden HTTP 200.
-6. La página principal informa cuando MySQL no está conectado; api/status.php devuelve database=false en el entorno de construcción.
-7. Documento raíz: DOCUMENTO_RAIZ_INVESTIGACION_G8.docx coincide byte a byte con el archivo G8_Romero_García_proyecto_word (2).docx recibido como fuente rectora.
+4. php tests/test_motor.php: OK, 6 pruebas superadas.
+5. php tests/test_ai_preanalysis.php: OK, 3 pruebas de parser y estructura superadas.
+6. Servidor PHP integrado: index.php, investigador.php, ayuda.php y api/status.php responden HTTP 200.
+7. AHP se calcula de forma independiente aunque la IA no asigne un nivel a algún criterio; las reglas R1–R4 esperan a que existan los cuatro niveles y la matriz AHP sea consistente.
+8. La IA no genera comparaciones Saaty ni pesos. Los pesos proceden de la matriz de seis comparaciones de especialistas configurada en el panel investigador.
+9. El documento raíz DOCUMENTO_RAIZ_INVESTIGACION_G8.docx coincide byte a byte con el archivo G8_Romero_García_proyecto_word (2).docx recibido como fuente rectora.
 
-CASOS UNITARIOS
-- Matriz AHP igualitaria, CR = 0.
-- Activación de R3 y R4 con niveles de simulación.
-- Activación R1.
-- Activación R2.
-- Perfil sin regla activada: no se fuerza una recomendación.
+CASOS UNITARIOS DEL MOTOR
+- Matriz AHP igualitaria: CR = 0.
+- Cálculo AHP independiente de la extracción de niveles C1–C4.
+- Activación de las reglas R1 y R2.
+- Activación y conflicto de reglas R3 y R4.
+- Perfil sin regla activa: el motor no fuerza una recomendación.
 - Matriz contradictoria: CR >= 0,10 y reglas bloqueadas.
+- Análisis IA: validación de JSON, niveles permitidos, confianza y estructura documental.
 
 NO VERIFICADO EN ESTE ENTORNO
-La extensión pdo_mysql y un servidor MySQL no están disponibles aquí. Por tanto, no se pudo verificar la conexión real, la persistencia de evaluaciones ni la descarga de adjuntos desde MySQL. Debe importarse database/motor_ahp.sql y probarse en la instalación WAMP del usuario.
-La interfaz visual en navegador y la carga de archivos a través de Apache/MySQL deben verificarse en WAMP local. En este entorno se comprobó sintaxis, pruebas unitarias y respuestas HTTP con el servidor PHP integrado.
+- No se ejecutó una llamada real de producción a OpenAI porque el entorno de construcción no tiene la clave privada API del usuario. La integración está preparada para Responses API con entrada de archivos y salida JSON estructurada. Para una prueba real se requiere clave API válida, cURL, conexión a Internet y facturación/límites habilitados.
+- El entorno no dispone de pdo_mysql ni de un servidor MySQL. No se pudo verificar la persistencia real, las descargas autenticadas ni la bandeja de revisión contra MySQL. Deben comprobarse en WAMP.
+- La lectura de archivos se prepara mediante Responses API. PDF puede aportar texto y páginas visuales; Word/PowerPoint se procesan principalmente como texto; los diagramas incrustados pueden omitirse. Para gráficos importantes debe adjuntarse PDF o imagen aparte.
+- La extensión cURL, pdo_mysql y fileinfo deben activarse en la versión de PHP que utiliza Apache en WAMP.
 
-ALCANCE
-Las pruebas de software no constituyen validación empírica o científica. Los juicios AHP y las reglas deberán justificarse y validarse con el procedimiento de investigación.
+ALCANCE Y LÍMITES METODOLÓGICOS
+- La IA propone una lectura preliminar, niveles C1–C4, evidencias, referencias y datos faltantes. La confianza generada por IA es orientativa y no constituye una probabilidad estadística calibrada.
+- PHP calcula AHP con la matriz de juicios de especialistas configurada previamente; no permite que la IA invente comparaciones Saaty.
+- PHP aplica las reglas R1–R4 del documento raíz. Si faltan niveles o hay conflicto entre reglas, no fuerza una única prescripción.
+- La equivalencia operativa 1–2 = bajo, 3 = moderado y 4–5 = alto es una operacionalización del prototipo que debe confirmarse con el docente.
+- El documento raíz no define una fórmula numérica para calcular un porcentaje de mezcla híbrida; el programa no inventa ese porcentaje.
+- Las pruebas técnicas no constituyen validación empírica o científica. La validación con escenarios y especialistas corresponde al desarrollo de la investigación.

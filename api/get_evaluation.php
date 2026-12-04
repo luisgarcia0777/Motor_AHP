@@ -13,13 +13,15 @@ try {
     if (!$row) throw new RuntimeException('Evaluación no encontrada.');
     $docs = db()->prepare('SELECT id,nombre_original,tamano_bytes,mime_type FROM documentos WHERE evaluacion_id = ? ORDER BY id');
     $docs->execute([$id]);
-    echo json_encode(['ok' => true, 'evaluacion' => [
-        'id' => (int)$row['id'], 'empresa' => $row['empresa'], 'proyecto' => $row['proyecto'], 'estado' => $row['estado'],
-        'entrada' => json_decode($row['entrada_json'], true, 512, JSON_THROW_ON_ERROR),
-        'resultado' => json_decode($row['resultado_json'], true, 512, JSON_THROW_ON_ERROR),
-        'documentos' => $docs->fetchAll(),
+    echo json_encode(['ok'=>true,'evaluacion'=>[
+        'id'=>(int)$row['id'],'empresa'=>$row['empresa'],'proyecto'=>$row['proyecto'],
+        'estado'=>$row['estado'],'estado_revision'=>$row['estado_revision'] ?? 'pendiente_revision',
+        'entrada'=>json_decode($row['entrada_json'],true,512,JSON_THROW_ON_ERROR),
+        'resultado'=>json_decode($row['resultado_json'],true,512,JSON_THROW_ON_ERROR),
+        'revision'=>isset($row['revision_json']) && $row['revision_json'] ? json_decode($row['revision_json'],true) : null,
+        'documentos'=>$docs->fetchAll(),
     ]], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 } catch (Throwable $e) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok'=>false,'error'=>$e->getMessage()], JSON_UNESCAPED_UNICODE);
 }
